@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0e1420">
+<title>Sesli Çeviri — Konuş, Anında Çevrilsin</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0e1420;
+    --panel: #171f30;
+    --panel2: #1d2740;
+    --text: #eaf0fa;
+    --muted: #8fa0bd;
+    --accent: #4f8cff;
+    --accent2: #34d399;
+    --danger: #f87171;
+    --radius: 18px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    padding-bottom: 140px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  header h1 .dot { color: var(--accent); }
+  .badge {
+    font-size: 11px; color: var(--muted);
+    border: 1px solid #2a3856; padding: 3px 8px; border-radius: 999px;
+  }
+
+  .langbar {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border-radius: var(--radius);
+    padding: 10px; margin-bottom: 12px;
+  }
+  .langbar select {
+    flex: 1; background: var(--panel2); color: var(--text);
+    border: 1px solid #2a3856; border-radius: 12px;
+    padding: 10px 8px; font-size: 15px; outline: none;
+    appearance: none; text-align: center; text-align-last: center;
+  }
+  #swapBtn {
+    background: var(--panel2); border: 1px solid #2a3856; color: var(--accent);
+    width: 42px; height: 42px; border-radius: 50%;
+    font-size: 18px; cursor: pointer; flex-shrink: 0;
+    transition: transform .3s;
+  }
+  #swapBtn:active { transform: rotate(180deg); }
+
+  .card {
+    background: var(--panel); border-radius: var(--radius);
+    padding: 14px 16px; margin-bottom: 12px; min-height: 86px;
+  }
+  .card .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .card .content { font-size: 19px; line-height: 1.45; word-wrap: break-word; }
+  .card .content .interim { color: var(--muted); }
+  .card.translated { border: 1px solid #234; }
+  .card.translated .content { color: var(--accent2); }
+  .placeholder { color: #445470 !important; font-size: 17px !important; }
+
+  .iconbtn {
+    background: none; border: none; color: var(--muted);
+    font-size: 16px; cursor: pointer; padding: 2px 6px;
+  }
+  .iconbtn:hover { color: var(--text); }
+
+  /* history */
+  #history { display: flex; flex-direction: column; gap: 8px; }
+  .hitem {
+    background: var(--panel); border-radius: 14px; padding: 10px 14px;
+    font-size: 14px;
+  }
+  .hitem .src { color: var(--muted); margin-bottom: 3px; }
+  .hitem .dst { color: var(--text); font-size: 15px; }
+
+  /* bottom bar */
+  .bottombar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 35%);
+    gap: 8px;
+  }
+  #status { font-size: 13px; color: var(--muted); min-height: 18px; text-align: center; }
+  .controls { display: flex; align-items: center; gap: 22px; }
+
+  #micBtn {
+    width: 76px; height: 76px; border-radius: 50%;
+    border: none; cursor: pointer; font-size: 32px;
+    background: var(--accent); color: #fff;
+    box-shadow: 0 6px 24px rgba(79,140,255,.45);
+    transition: background .2s, transform .1s;
+  }
+  #micBtn:active { transform: scale(.94); }
+  #micBtn.listening {
+    background: var(--danger);
+    box-shadow: 0 0 0 0 rgba(248,113,113,.6);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(248,113,113,.55); }
+    70% { box-shadow: 0 0 0 22px rgba(248,113,113,0); }
+    100% { box-shadow: 0 0 0 0 rgba(248,113,113,0); }
+  }
+  .sidebtn {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: var(--panel2); border: 1px solid #2a3856;
+    color: var(--muted); font-size: 20px; cursor: pointer;
+  }
+  .sidebtn.on { color: var(--accent2); border-color: var(--accent2); }
+
+  /* text mode */
+  #textForm { display: none; width: 100%; max-width: 640px; gap: 8px; }
+  #textForm.show { display: flex; }
+  #textInput {
+    flex: 1; background: var(--panel2); border: 1px solid #2a3856;
+    color: var(--text); border-radius: 12px; padding: 12px; font-size: 16px; outline: none;
+  }
+  #textForm button {
+    background: var(--accent); border: none; color: #fff;
+    border-radius: 12px; padding: 0 18px; font-size: 16px; cursor: pointer;
+  }
+
+  #warn {
+    display: none; background: #3a2430; border: 1px solid #7a3b4d;
+    color: #ffb4c0; border-radius: 12px; padding: 10px 14px;
+    font-size: 13px; margin-bottom: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sesli<span class="dot">●</span>Çeviri</h1>
+    <span class="badge">canlı çeviri</span>
+  </header>
+
+  <div id="warn"></div>
+
+  <div class="langbar">
+    <select id="srcLang"></select>
+    <button id="swapBtn" title="Dilleri değiştir">⇄</button>
+    <select id="dstLang"></select>
+  </div>
+
+  <div class="card">
+    <div class="label"><span id="srcLabel">Sen (Türkçe)</span>
+      <button class="iconbtn" id="clearBtn" title="Temizle">✕</button>
+    </div>
+    <div class="content" id="spoken"><span class="placeholder">Mikrofona bas ve konuşmaya başla…</span></div>
+  </div>
+
+  <div class="card translated">
+    <div class="label"><span id="dstLabel">Çeviri (İngilizce)</span>
+      <span>
+        <button class="iconbtn" id="copyBtn" title="Kopyala">⧉</button>
+        <button class="iconbtn" id="speakBtn" title="Sesli oku">🔊</button>
+      </span>
+    </div>
+    <div class="content" id="translated"><span class="placeholder">Çeviri burada görünecek…</span></div>
+  </div>
+
+  <div id="history"></div>
+</div>
+
+<div class="bottombar">
+  <form id="textForm" autocomplete="off">
+    <input id="textInput" type="text" placeholder="Ya da buraya yaz…">
+    <button type="submit">Çevir</button>
+  </form>
+  <div id="status">Hazır</div>
+  <div class="controls">
+    <button class="sidebtn" id="kbdBtn" title="Yazarak çevir">⌨</button>
+    <button id="micBtn" title="Konuşmayı başlat/durdur">🎤</button>
+    <button class="sidebtn" id="autoTtsBtn" title="Çeviriyi otomatik seslendir">🔊</button>
+  </div>
+</div>
+
+<script>
+const LANGS = [
+  { code: "tr", speech: "tr-TR", name: "Türkçe" },
+  { code: "en", speech: "en-US", name: "İngilizce" },
+  { code: "de", speech: "de-DE", name: "Almanca" },
+  { code: "fr", speech: "fr-FR", name: "Fransızca" },
+  { code: "es", speech: "es-ES", name: "İspanyolca" },
+  { code: "it", speech: "it-IT", name: "İtalyanca" },
+  { code: "ru", speech: "ru-RU", name: "Rusça" },
+  { code: "ar", speech: "ar-SA", name: "Arapça" },
+  { code: "nl", speech: "nl-NL", name: "Felemenkçe" },
+  { code: "pt", speech: "pt-PT", name: "Portekizce" },
+  { code: "ja", speech: "ja-JP", name: "Japonca" },
+  { code: "ko", speech: "ko-KR", name: "Korece" },
+  { code: "zh-CN", speech: "zh-CN", name: "Çince" },
+];
+
+const $ = id => document.getElementById(id);
+const srcSel = $("srcLang"), dstSel = $("dstLang");
+
+for (const l of LANGS) {
+  srcSel.add(new Option(l.name, l.code));
+  dstSel.add(new Option(l.name, l.code));
+}
+srcSel.value = localStorage.getItem("srcLang") || "tr";
+dstSel.value = localStorage.getItem("dstLang") || "en";
+
+function langName(code) { return LANGS.find(l => l.code === code)?.name || code; }
+function speechLocale(code) { return LANGS.find(l => l.code === code)?.speech || code; }
+
+function updateLabels() {
+  $("srcLabel").textContent = "Sen (" + langName(srcSel.value) + ")";
+  $("dstLabel").textContent = "Çeviri (" + langName(dstSel.value) + ")";
+  localStorage.setItem("srcLang", srcSel.value);
+  localStorage.setItem("dstLang", dstSel.value);
+}
+updateLabels();
+
+srcSel.onchange = () => { updateLabels(); restartIfListening(); };
+dstSel.onchange = () => { updateLabels(); retranslateCurrent(); };
+
+$("swapBtn").onclick = () => {
+  const a = srcSel.value; srcSel.value = dstSel.value; dstSel.value = a;
+  updateLabels(); restartIfListening();
+};
+
+// ---------- Çeviri ----------
+let lastTranslation = "", currentSource = "";
+
+async function translate(text, sl, tl) {
+  if (!text.trim()) return "";
+  const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl="
+    + encodeURIComponent(sl) + "&tl=" + encodeURIComponent(tl)
+    + "&dt=t&q=" + encodeURIComponent(text);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("çeviri servisi " + res.status);
+  const data = await res.json();
+  return (data[0] || []).map(p => p[0]).join("");
+}
+
+let debounceTimer = null, translateSeq = 0;
+function scheduleTranslate(text, isFinal) {
+  clearTimeout(debounceTimer);
+  const run = async () => {
+    const seq = ++translateSeq;
+    try {
+      const out = await translate(text, srcSel.value, dstSel.value);
+      if (seq !== translateSeq) return; // eskimiş sonuç
+      lastTranslation = out;
+      $("translated").textContent = out || "";
+      if (isFinal && out) {
+        addHistory(text, out);
+        if (autoTts) speak(out);
+      }
+    } catch (e) {
+      setStatus("Çeviri hatası: internet bağlantını kontrol et");
+    }
+  };
+  if (isFinal) run(); else debounceTimer = setTimeout(run, 350);
+}
+
+function retranslateCurrent() {
+  if (currentSource) scheduleTranslate(currentSource, false);
+}
+
+// ---------- Konuşma tanıma ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, listening = false, finalText = "";
+
+if (!SR) {
+  const w = $("warn");
+  w.style.display = "block";
+  w.textContent = "Tarayıcın konuşma tanımayı desteklemiyor (Chrome veya Edge kullan). Yine de ⌨ tuşuyla yazarak çeviri yapabilirsin.";
+}
+
+function setStatus(t) { $("status").textContent = t; }
+
+function buildRecognizer() {
+  const r = new SR();
+  r.lang = speechLocale(srcSel.value);
+  r.continuous = true;
+  r.interimResults = true;
+
+  r.onresult = (ev) => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) {
+        finalText = t.trim();
+        currentSource = finalText;
+        renderSpoken(finalText, "");
+        scheduleTranslate(finalText, true);
+      } else {
+        interim += t;
+      }
+    }
+    if (interim) {
+      currentSource = (finalText ? finalText + " " : "") + interim;
+      renderSpoken(finalText, interim);
+      scheduleTranslate(interim.trim(), false);
+    }
+  };
+
+  r.onerror = (ev) => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      stopListening();
+      setStatus("Mikrofon izni verilmedi — adres çubuğundan izin ver");
+    } else if (ev.error === "no-speech") {
+      setStatus("Ses algılanmadı, dinlemeye devam…");
+    } else if (ev.error !== "aborted") {
+      setStatus("Hata: " + ev.error);
+    }
+  };
+
+  // Chrome kendi kendine durursa tekrar başlat
+  r.onend = () => { if (listening) { try { r.start(); } catch (_) {} } };
+  return r;
+}
+
+function renderSpoken(fin, interim) {
+  const el = $("spoken");
+  el.innerHTML = "";
+  if (!fin && !interim) {
+    el.innerHTML = '<span class="placeholder">Mikrofona bas ve konuşmaya başla…</span>';
+    return;
+  }
+  if (fin) el.append(document.createTextNode(fin + (interim ? " " : "")));
+  if (interim) {
+    const s = document.createElement("span");
+    s.className = "interim"; s.textContent = interim;
+    el.append(s);
+  }
+}
+
+function startListening() {
+  if (!SR) { setStatus("Bu tarayıcıda mikrofon çevirisi yok — yazarak dene"); return; }
+  finalText = "";
+  recog = buildRecognizer();
+  try { recog.start(); } catch (_) {}
+  listening = true;
+  $("micBtn").classList.add("listening");
+  $("micBtn").textContent = "⏹";
+  setStatus("Dinliyorum… (" + langName(srcSel.value) + ")");
+}
+
+function stopListening() {
+  listening = false;
+  if (recog) { try { recog.stop(); } catch (_) {} recog = null; }
+  $("micBtn").classList.remove("listening");
+  $("micBtn").textContent = "🎤";
+  setStatus("Hazır");
+}
+
+function restartIfListening() {
+  if (listening) { stopListening(); startListening(); }
+}
+
+$("micBtn").onclick = () => listening ? stopListening() : startListening();
+
+// ---------- Sesli okuma ----------
+let autoTts = localStorage.getItem("autoTts") === "1";
+if (autoTts) $("autoTtsBtn").classList.add("on");
+
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = speechLocale(dstSel.value);
+  speechSynthesis.speak(u);
+}
+
+$("speakBtn").onclick = () => speak(lastTranslation);
+$("autoTtsBtn").onclick = () => {
+  autoTts = !autoTts;
+  $("autoTtsBtn").classList.toggle("on", autoTts);
+  localStorage.setItem("autoTts", autoTts ? "1" : "0");
+  setStatus(autoTts ? "Otomatik seslendirme açık" : "Otomatik seslendirme kapalı");
+};
+
+// ---------- Kopyala / temizle ----------
+$("copyBtn").onclick = async () => {
+  if (!lastTranslation) return;
+  try { await navigator.clipboard.writeText(lastTranslation); setStatus("Kopyalandı ✓"); }
+  catch (_) { setStatus("Kopyalanamadı"); }
+};
+$("clearBtn").onclick = () => {
+  finalText = ""; currentSource = ""; lastTranslation = "";
+  renderSpoken("", "");
+  $("translated").innerHTML = '<span class="placeholder">Çeviri burada görünecek…</span>';
+};
+
+// ---------- Geçmiş ----------
+function addHistory(src, dst) {
+  const d = document.createElement("div");
+  d.className = "hitem";
+  const s = document.createElement("div"); s.className = "src"; s.textContent = src;
+  const t = document.createElement("div"); t.className = "dst"; t.textContent = dst;
+  d.append(s, t);
+  $("history").prepend(d);
+  while ($("history").children.length > 30) $("history").lastChild.remove();
+}
+
+// ---------- Yazı modu ----------
+$("kbdBtn").onclick = () => {
+  $("textForm").classList.toggle("show");
+  if ($("textForm").classList.contains("show")) $("textInput").focus();
+};
+$("textForm").onsubmit = (e) => {
+  e.preventDefault();
+  const t = $("textInput").value.trim();
+  if (!t) return;
+  currentSource = t; finalText = t;
+  renderSpoken(t, "");
+  scheduleTranslate(t, true);
+  $("textInput").value = "";
+};
+
+// PWA
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
